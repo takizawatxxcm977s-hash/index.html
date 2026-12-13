@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Listen & Repeat English</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f7fb;--card:#fff;--ink:#172033;--muted:#64748b;--accent:#2563eb;--good:#15803d;--bad:#b45309}
+@media(prefers-color-scheme:dark){:root{--bg:#101827;--card:#1d293b;--ink:#eef2ff;--muted:#aab6ca;--accent:#7aa7ff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,-apple-system,sans-serif}
+main{max-width:720px;margin:auto;padding:22px 16px 40px}.card{background:var(--card);border-radius:22px;padding:22px;box-shadow:0 8px 28px #00000012}
+h1{font-size:25px;margin:0 0 6px}.muted{color:var(--muted)}.top{display:flex;justify-content:space-between;gap:12px;align-items:center}
+select,button{font:inherit;border-radius:13px;padding:12px 15px;border:1px solid #94a3b855}
+select{background:var(--card);color:var(--ink)}button{cursor:pointer;background:var(--accent);color:white;border:0;font-weight:650}
+button.secondary{background:transparent;color:var(--ink);border:1px solid #94a3b8}
+button:disabled{opacity:.45;cursor:not-allowed}.sentence{font-size:clamp(22px,5vw,32px);font-weight:750;line-height:1.45;margin:24px 0 10px}
+.jp{color:var(--muted);min-height:24px}.controls{display:flex;flex-wrap:wrap;gap:9px;margin:18px 0}
+.status{padding:13px;border-radius:13px;background:var(--bg);margin-top:14px;min-height:48px}
+.result{margin-top:14px;padding:14px;border-radius:13px;background:var(--bg);white-space:pre-wrap;line-height:1.6}
+.progress{height:8px;background:#94a3b833;border-radius:20px;overflow:hidden;margin:14px 0}.bar{height:100%;background:var(--accent);width:0}
+.small{font-size:13px}.list{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}.list button{font-size:13px;padding:8px 11px}
+footer{margin:16px 4px;color:var(--muted);font-size:12px;line-height:1.6}
+</style>
+</head>
+<body>
+<main>
+ <div class="top"><div><h1>🎧 Listen & Repeat</h1><div class="muted">聞いて、まねして、発音チェック！</div></div>
+ <select id="voice"><option value="en-US">アメリカ英語</option><option value="en-GB">イギリス英語</option></select></div>
+ <section class="card" style="margin-top:18px">
+  <div class="top"><strong id="count">Lesson 1 / 17</strong><span class="muted small">自然なスピード</span></div>
+  <div class="progress"><div class="bar" id="bar"></div></div>
+  <div class="sentence" id="sentence"></div>
+  <div class="jp" id="jp"></div>
+  <div class="controls">
+   <button id="listen">🔊 お手本を聞く</button>
+   <button id="speak" class="secondary">🎙️ 自分で話す</button>
+   <button id="stop" class="secondary">■ 停止</button>
+  </div>
+  <div class="status" id="status">「お手本を聞く」を押してスタート！</div>
+  <div class="result" id="result" hidden></div>
+  <div class="controls">
+   <button id="prev" class="secondary">← 前へ</button>
+   <button id="next">次へ →</button>
+  </div>
+ </section>
+ <div class="list" id="lessons"></div>
+ <footer>
+  音声読み上げとマイク認識はブラウザ機能を使います。マイクを使うときは許可してください。Chrome / Edge での利用がおすすめです。音声認識に対応していないブラウザでは、聞き取り結果が表示されません。<br>
+  ※英文は写真から読み取れた部分を入力しています。読み取り違いがあれば、あとから編集できます。
+ </footer>
+</main>
+<script>
+const data = [
+["Her birthday is April 21st.","彼女の誕生日は4月21日です。"],
+["Her favorite car is Mini Cooper.","彼女の好きな車はミニクーパーです。"],
+["Her favorite game is The Legend of Zelda.","彼女の好きなゲームは『ゼルダの伝説』です。"],
+["Her favorite snack is Takenoko no Sato.","彼女の好きなお菓子はたけのこの里です。"],
+["Her favorite vegetable is potato.","彼女の好きな野菜はじゃがいもです。"],
+["She likes playing games in her free time.","彼女は自由時間にゲームをするのが好きです。"],
+["Her favorite park is Disney.","彼女の好きなテーマパークはディズニーです。"],
+["Her favorite festival stall is a crepe stand.","彼女の好きなお祭りの屋台はクレープ屋です。"],
+["She is from Kyoto.","彼女は京都出身です。"],
+["Her favorite anime is Death Note.","彼女の好きなアニメは『デスノート』です。"],
+["She has one big sister, two little sisters, and three little brothers.","彼女には姉が1人、妹が2人、弟が3人います。"],
+["Her favorite Japanese food is takoyaki and okonomiyaki.","彼女の好きな日本食はたこ焼きとお好み焼きです。"],
+["She has been here for six years.","彼女はここに6年間います。"],
+["Her favorite season is spring because her birthday is in spring.","誕生日が春なので、好きな季節は春です。"],
+["Her favorite school subject is P.E.","彼女の好きな学校の教科は体育です。"],
+["Her favorite sport is soccer.","彼女の好きなスポーツはサッカーです。"],
+["She participated in a Guinness World Records title for the most nationalities to contribute vocals to a musical recording.","彼女は、最も多くの国籍の人々が歌声で参加した音楽録音のギネス世界記録に参加しました。"]
+];
+let i=0,rec=null;
+const $=id=>document.getElementById(id);
+function render(){ $('count').textContent=`Lesson ${i+1} / ${data.length}`;$('sentence').textContent=data[i][0];$('jp').textContent=data[i][1];$('bar').style.width=`${(i+1)/data.length*100}%`;$('result').hidden=true;$('result').textContent='';$('prev').disabled=i===0;$('next').disabled=i===data.length-1;document.querySelectorAll('#lessons button').forEach((b,n)=>b.style.opacity=n===i?'1':'.65');}
+data.forEach((d,n)=>{let b=document.createElement('button');b.className='secondary';b.textContent=n+1;b.onclick=()=>{i=n;render()};$('lessons').appendChild(b)});
+function stop(){speechSynthesis.cancel();if(rec){try{rec.stop()}catch(e){}}}
+$('listen').onclick=()=>{stop();let u=new SpeechSynthesisUtterance(data[i][0]);u.lang=$('voice').value;u.rate=1;u.onstart=()=>$('status').textContent='お手本を再生中…';u.onend=()=>$('status').textContent='今度は自分で言ってみよう！';speechSynthesis.speak(u)};
+$('stop').onclick=()=>{stop();$('status').textContent='停止しました。'};
+$('speak').onclick=()=>{
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){$('status').textContent='このブラウザは音声認識に対応していません。Chrome または Edge で試してください。';return}
+ stop();rec=new SR();rec.lang=$('voice').value;rec.interimResults=false;rec.maxAlternatives=1;
+ $('status').textContent='🎙️ 話してください。聞き取っています…';
+ rec.onresult=e=>{
+ let said=e.results[0][0].transcript, target=data[i][0];
+ const clean=s=>s.toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\\s+/g,' ').trim().split(' ').filter(Boolean);
+ const ref=clean(target), heard=clean(said);
+ // Word-level edit-distance alignment (insertions, omissions, substitutions)
+ let dp=Array.from({length:ref.length+1},()=>Array(heard.length+1).fill(0));
+ for(let r=0;r<=ref.length;r++)dp[r][0]=r;
+ for(let h=0;h<=heard.length;h++)dp[0][h]=h;
+ for(let r=1;r<=ref.length;r++)for(let h=1;h<=heard.length;h++)
+   dp[r][h]=Math.min(dp[r-1][h]+1,dp[r][h-1]+1,dp[r-1][h-1]+(ref[r-1]===heard[h-1]?0:1));
+ let r=ref.length,h=heard.length,aligned=[];
+ while(r||h){
+   if(r&&h&&dp[r][h]===dp[r-1][h-1]+(ref[r-1]===heard[h-1]?0:1)){aligned.unshift({want:ref[r-1],got:heard[h-1],ok:ref[r-1]===heard[h-1]});r--;h--;}
+   else if(r&&dp[r][h]===dp[r-1][h]+1){aligned.unshift({want:ref[r-1],got:'—',ok:false,kind:'miss'});r--;}
+   else {aligned.unshift({want:'+',got:heard[h-1],ok:false,kind:'extra'});h--;}
+ }
+ const score=Math.max(0,Math.round((1-dp[ref.length][heard.length]/Math.max(ref.length,heard.length,1))*100));
+ const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ let details=aligned.map(x=>`<span style="display:inline-block;margin:3px;padding:5px 8px;border-radius:8px;background:${x.ok?'#dcfce7':'#ffedd5'};color:${x.ok?'#166534':'#9a3412'}"><b>${esc(x.want)}</b><br><small>${x.ok?'✓':x.kind==='miss'?'聞き逃し':'認識: '+esc(x.got)}</small></span>`).join('');
+ $('result').hidden=false;
+ $('result').innerHTML=`<strong style="font-size:20px">一致度の目安：${score}%</strong><p>認識された英文：${esc(said)}</p><p>お手本：${esc(target)}</p><div>${details}</div><p style="font-size:13px;color:var(--muted)">色付き単語は音声認識との比較です。これは音声認識結果を使った目安で、音素・アクセント・イントネーションを直接測定するAI発音採点ではありません。認識ミスも点数に影響します。</p>`;
+ $('status').textContent='チェック完了！色が付いた単語をお手本でもう一度聞いてみよう。'};
+ rec.onerror=e=>$('status').textContent='音声認識エラー：'+e.error+'。マイクの許可を確認してください。';
+ rec.onend=()=>{};try{rec.start()}catch(e){$('status').textContent='マイクを開始できませんでした。少し待って再試行してください。'}
+};
+$('prev').onclick=()=>{if(i>0){i--;render()}};
+$('next').onclick=()=>{if(i<data.length-1){i++;render()}};
+$('voice').onchange=()=>{stop();$('status').textContent='発音の種類を変更しました。'};
+render();
+</script>
+</body></html>
